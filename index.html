@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>מערך שיקולים · פג'ו 3008</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Secular+One&family=Heebo:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0C1322; --bg2:#101A2E;
+  --panel:rgba(255,255,255,.035); --panel2:rgba(255,255,255,.05); --line:rgba(148,170,210,.14);
+  --text:#EDF1F9; --muted:#93A3C0; --accent:#E9B872; --accent-soft:rgba(233,184,114,.14);
+  --ok:#5CDB95; --warn:#F4C95D; --bad:#F08080; --fav:#EF9BC4;
+  --r:18px; --shadow:0 10px 30px rgba(3,8,20,.45);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{
+  background:
+    radial-gradient(1200px 500px at 85% -10%, rgba(233,184,114,.07), transparent 60%),
+    radial-gradient(900px 500px at -10% 30%, rgba(90,130,220,.08), transparent 55%),
+    linear-gradient(180deg, var(--bg2), var(--bg) 40%);
+  color:var(--text);font-family:'Heebo',sans-serif;min-height:100vh;padding-bottom:110px;
+  -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,.disp{font-family:'Secular One',sans-serif;font-weight:400}
+
+header{padding:30px 18px 14px;display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;max-width:920px;margin:0 auto}
+header h1{font-size:1.45rem;letter-spacing:.3px}
+header h1 span{color:var(--accent)}
+.sub{color:var(--muted);font-size:.8rem;letter-spacing:.4px}
+#saveDot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-inline-start:6px;vertical-align:middle;box-shadow:0 0 8px rgba(92,219,149,.6)}
+#saveDot.err{background:var(--bad);box-shadow:0 0 8px rgba(240,128,128,.6)}
+
+.wrap{max-width:920px;margin:0 auto;padding:0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:18px;backdrop-filter:blur(6px)}
+.panel h2{font-size:1rem;margin-bottom:4px;letter-spacing:.3px}
+.panel .hint{color:var(--muted);font-size:.78rem;margin-bottom:14px;line-height:1.5}
+
+/* criteria */
+.crit{border-top:1px solid var(--line);padding:14px 0}
+.crit:first-of-type{border-top:none;padding-top:4px}
+.crit-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.crit-head label.name{font-weight:500;font-size:.92rem}
+.crit-body{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:10px;transition:opacity .25s}
+.crit input[type=number]{width:82px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:8px 10px;font-family:'Heebo';font-size:.92rem;transition:border-color .2s}
+.crit input[type=number]:focus{outline:none;border-color:var(--accent)}
+.crit .lbl{color:var(--muted);font-size:.76rem}
+.wrow{display:flex;align-items:center;gap:10px;flex:1;min-width:160px}
+input[type=range]{flex:1;accent-color:var(--accent);height:3px}
+.wval{font-family:'Secular One';color:var(--accent);width:20px;text-align:center;font-size:.95rem}
+.switch{position:relative;width:42px;height:23px;flex:none}
+.switch input{opacity:0;width:0;height:0}
+.slider{position:absolute;inset:0;background:rgba(148,170,210,.22);border-radius:23px;transition:.25s;cursor:pointer}
+.slider:before{content:"";position:absolute;height:17px;width:17px;right:3px;top:3px;background:#C9D4E8;border-radius:50%;transition:.25s}
+.switch input:checked + .slider{background:var(--accent)}
+.switch input:checked + .slider:before{transform:translateX(-19px);background:#141B2C}
+.switch input:focus-visible + .slider{box-shadow:0 0 0 3px var(--accent-soft)}
+.crit.off .crit-body{opacity:.3;pointer-events:none}
+
+.setrow{display:grid;grid-template-columns:1fr 2fr;gap:12px;border-top:1px solid var(--line);padding-top:16px;margin-top:8px}
+.setrow .field{margin-bottom:0}
+.setrow label{display:block;color:var(--muted);font-size:.78rem;margin-bottom:5px}
+.setrow input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 12px;font-family:'Heebo';font-size:.88rem;transition:border-color .2s}
+.setrow input:focus{outline:none;border-color:var(--accent)}
+@media (max-width:560px){ .setrow{grid-template-columns:1fr} }
+
+/* toolbar */
+.toolbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+select,.btn{background:var(--panel);border:1px solid var(--line);color:var(--text);border-radius:12px;padding:9px 15px;font-family:'Heebo';font-size:.86rem;cursor:pointer;transition:border-color .2s, transform .1s, background .2s;backdrop-filter:blur(6px)}
+select:hover,.btn:hover{border-color:rgba(233,184,114,.45)}
+select:focus,.btn:focus-visible{outline:none;border-color:var(--accent)}
+.btn.primary{background:linear-gradient(135deg,#F0C685,var(--accent));color:#161C2B;border-color:transparent;font-weight:700;box-shadow:0 4px 16px rgba(233,184,114,.25)}
+.btn.primary:hover{filter:brightness(1.05)}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.6;cursor:wait}
+.count{color:var(--muted);font-size:.82rem;margin-inline-start:auto}
+
+/* car card */
+.car{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin-bottom:14px;position:relative;overflow:hidden;transition:transform .2s, border-color .2s, box-shadow .2s;backdrop-filter:blur(6px)}
+.car:hover{transform:translateY(-2px);border-color:rgba(233,184,114,.3);box-shadow:var(--shadow)}
+.car.rejected{opacity:.42;filter:saturate(.5)}
+.car.favorite{border-color:rgba(239,155,196,.55)}
+.car.favorite::before{content:"";position:absolute;inset-inline-start:0;top:0;bottom:0;width:3px;background:linear-gradient(var(--fav),transparent)}
+.car-top{display:flex;gap:16px;align-items:flex-start}
+.gauge{flex:none;width:92px;text-align:center}
+.gauge svg{display:block;margin:0 auto}
+.gauge .score{font-family:'Secular One';font-size:1.3rem;margin-top:-30px;letter-spacing:.5px}
+.gauge .glabel{color:var(--muted);font-size:.65rem;letter-spacing:1px;margin-top:2px}
+.car-info{flex:1;min-width:0}
+.car-info h3{font-size:1rem;line-height:1.4;margin-bottom:8px;word-break:break-word;font-family:'Heebo';font-weight:600}
+.specs{display:flex;flex-wrap:wrap;gap:6px 16px;color:var(--muted);font-size:.82rem}
+.specs b{color:var(--text);font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.chip{font-size:.7rem;padding:4px 10px;border-radius:20px;border:1px solid var(--line);color:var(--muted);background:rgba(255,255,255,.03)}
+.chip.ok{border-color:transparent;background:rgba(92,219,149,.13);color:var(--ok)}
+.chip.bad{border-color:transparent;background:rgba(240,128,128,.13);color:var(--bad)}
+.chip.mid{border-color:transparent;background:rgba(244,201,93,.12);color:var(--warn)}
+.car-actions{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.mini{background:transparent;border:1px solid var(--line);color:var(--muted);border-radius:10px;padding:6px 12px;font-size:.78rem;cursor:pointer;font-family:'Heebo';transition:border-color .2s,color .2s,background .2s}
+.mini:hover{border-color:rgba(233,184,114,.4);color:var(--text)}
+.mini.on-fav{color:var(--fav);border-color:rgba(239,155,196,.5);background:rgba(239,155,196,.08)}
+.mini.on-rej{color:var(--bad);border-color:rgba(240,128,128,.5);background:rgba(240,128,128,.08)}
+.mini a{color:inherit;text-decoration:none}
+.notes{margin-top:12px;color:var(--muted);font-size:.8rem;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:10px 12px;white-space:pre-wrap;line-height:1.55}
+.empty{text-align:center;color:var(--muted);padding:60px 20px;border:1px dashed var(--line);border-radius:var(--r);line-height:1.7}
+.empty .disp{font-size:1.15rem;color:var(--text);margin-bottom:6px}
+
+/* fab + modal */
+.fab{position:fixed;bottom:24px;inset-inline-start:24px;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#F0C685,var(--accent));color:#161C2B;font-size:1.8rem;border:none;cursor:pointer;box-shadow:0 8px 24px rgba(233,184,114,.35);z-index:20;line-height:0;transition:transform .15s}
+.fab:hover{transform:scale(1.06)}
+.fab:active{transform:scale(.95)}
+.modal-bg{position:fixed;inset:0;background:rgba(5,9,20,.8);backdrop-filter:blur(4px);display:none;z-index:30;overflow-y:auto;padding:20px 14px}
+.modal-bg.open{display:block}
+.modal{max-width:520px;margin:24px auto;background:#131C30;border:1px solid var(--line);border-radius:var(--r);padding:24px;box-shadow:var(--shadow)}
+.modal h2{margin-bottom:16px;font-size:1.05rem}
+.field{margin-bottom:13px}
+.field label{display:block;color:var(--muted);font-size:.78rem;margin-bottom:5px}
+.field input,.field select,.field textarea{width:100%;background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 12px;font-family:'Heebo';font-size:.92rem;transition:border-color .2s}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--accent)}
+.field textarea{resize:vertical;min-height:60px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.modal-actions{display:flex;gap:8px;justify-content:flex-start;margin-top:18px}
+.toast{position:fixed;bottom:96px;inset-inline-start:50%;transform:translateX(50%);background:#131C30;border:1px solid rgba(233,184,114,.5);color:var(--text);padding:11px 20px;border-radius:12px;font-size:.84rem;z-index:40;display:none;box-shadow:var(--shadow);max-width:90vw;text-align:center}
+@media (max-width:520px){ .car-top{gap:12px} .gauge{width:78px} .panel{padding:16px} }
+@media (prefers-reduced-motion: reduce){ *{transition:none!important} html{scroll-behavior:auto} .car:hover{transform:none} }
+</style>
+</head>
+<body>
+
+<header class="wrap">
+  <h1><span id="modelTitle">פג'ו 3008</span> · מערך שיקולים</h1>
+  <div class="sub">נשמר במכשיר <span id="saveDot"></span></div>
+</header>
+
+<div class="wrap">
+
+  <div class="panel" id="critPanel">
+    <h2>מה חשוב לך</h2>
+    <div class="hint">כוונן ספים ומשקלים — הציונים והסינון מתעדכנים מיד ונשמרים במכשיר אוטומטית.</div>
+    <div id="critList"></div>
+    <div class="setrow" style="grid-template-columns:1fr">
+      <div class="field"><label>קישור חיפוש מיד2 (להחלפת דגם)</label><input id="s_url" dir="ltr" placeholder="https://www.yad2.co.il/vehicles/cars?model=..."></div>
+    </div>
+    <div class="hint" style="margin:8px 0 0">רוצים דגם אחר? חפשו אותו ביד2, העתיקו את הכתובת מהדפדפן והדביקו כאן — הרענון והכותרת יתעדכנו לבד. ללא קישור: פג'ו 3008.</div>
+  </div>
+
+  <div class="toolbar">
+    <select id="sortSel">
+      <option value="score">מיון: ציון התאמה</option>
+      <option value="price">מיון: מחיר (מהנמוך)</option>
+      <option value="km">מיון: ק"מ (מהנמוך)</option>
+      <option value="year">מיון: שנתון (מהחדש)</option>
+      <option value="created">מיון: נוספו לאחרונה</option>
+    </select>
+    <select id="filterSel">
+      <option value="visible">הצג: פעילים</option>
+      <option value="favorite">הצג: מועדפים</option>
+      <option value="all">הצג: הכול (כולל נפסלו)</option>
+    </select>
+    <button class="btn primary" id="yad2Btn">⟳ רענון מיד2</button>
+    <span class="count" id="countLbl"></span>
+  </div>
+
+  <div id="carList"></div>
+
+</div>
+
+<button class="fab" id="addBtn" aria-label="הוספת רכב">+</button>
+
+<div class="modal-bg" id="modalBg">
+  <div class="modal">
+    <h2 id="modalTitle">הוספת רכב</h2>
+    <div class="field"><label>כותרת המודעה</label><input id="f_title" placeholder='פג''ו 3008 GT-Line 2020'></div>
+    <div class="grid2">
+      <div class="field"><label>שנתון</label><input id="f_year" type="number" inputmode="numeric" placeholder="2020"></div>
+      <div class="field"><label>ק"מ</label><input id="f_km" type="number" inputmode="numeric" placeholder="65000"></div>
+      <div class="field"><label>מחיר (₪)</label><input id="f_price" type="number" inputmode="numeric" placeholder="58000"></div>
+      <div class="field"><label>יד</label><input id="f_hand" type="number" inputmode="numeric" placeholder="1"></div>
+    </div>
+    <div class="field"><label>היסטוריית טיפולים</label>
+      <select id="f_service"><option value="">לא ידוע</option><option value="true">יש</option><option value="false">אין</option></select>
+    </div>
+    <div class="grid2">
+      <div class="field"><label>גימור</label><input id="f_trim" placeholder="Active / Allure / GT"></div>
+      <div class="field"><label>מיקום</label><input id="f_location" placeholder="עיר"></div>
+    </div>
+    <div class="field"><label>קישור למודעה</label><input id="f_link" placeholder="https://www.yad2.co.il/..."></div>
+    <div class="field"><label>הערות</label><textarea id="f_notes"></textarea></div>
+    <div class="modal-actions">
+      <button class="btn primary" id="saveBtn">שמירה</button>
+      <button class="btn" id="cancelBtn">ביטול</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ============ נתוני פתיחה (קלוד יכול לעדכן כאן רכבים מקישורי יד2) ============ */
+const SEED = {
+  criteria: [
+    {key:"year",  label:"שנתון",                   crit_type:"range", min_value:2019, max_value:2021, weight:8, enabled:true},
+    {key:"km",    label:"קילומטראז' (אלפים)",       crit_type:"max",   min_value:null, max_value:80,   weight:8, enabled:true},
+    {key:"price", label:"מחיר (אלפי ₪)",            crit_type:"max",   min_value:null, max_value:60,   weight:9, enabled:true},
+    {key:"service_history", label:"היסטוריית טיפולים", crit_type:"bool", min_value:null, max_value:null, weight:7, enabled:true},
+    {key:"hand",  label:"יד (מקסימום)",             crit_type:"max",   min_value:null, max_value:2,    weight:5, enabled:true}
+  ],
+  cars: [
+    {title:"פיג'ו 3008 Active אוט' דיזל 1.5 (130 כ\"ס) 2019", year:2019, km:null, price:54000, hand:2, trim_level:"Active", link:"https://www.yad2.co.il/vehicles/item/gukvk5pp", notes:"מודעה פרטית"},
+    {title:"פיג'ו 3008 Active אוט' בנזין 1.2 (130 כ\"ס) 2020", year:2020, km:null, price:58000, hand:2, trim_level:"Active", link:"https://www.yad2.co.il/vehicles/item/bel5qbck", notes:"מודעה פרטית"},
+    {title:"פיג'ו 3008 Active אוט' בנזין 1.6 (180 כ\"ס) 2019", year:2019, km:null, price:55500, hand:2, trim_level:"Active", link:"https://www.yad2.co.il/vehicles/item/kir4a5zw", notes:"מודעה פרטית · מסומן 'שמור ביותר' ו'בהזדמנות'"},
+    {title:"פיג'ו 3008 Active אוט' בנזין 1.2 (130 כ\"ס) 2019", year:2019, km:null, price:39000, hand:1, trim_level:"Active", link:"https://www.yad2.co.il/vehicles/item/uhof5wmm", notes:"מודעה פרטית · מחיר נמוך חריג לשנתון — לברר סיבה (תאונה/ק\"מ גבוה?)"},
+    {title:"פיג'ו 3008 Active אוט' דיזל 1.5 (130 כ\"ס) 2019", year:2019, km:null, price:49900, hand:2, trim_level:"Active", location:"חיפה", link:"https://www.yad2.co.il/item/k3ei1fhj", notes:"סוחר: מונטקאר (השיש 71, חיפה) · ~90 ק\"מ מת\"א"},
+    {title:"פיג'ו 3008 Active אוט' דיזל 1.5 (130 כ\"ס) 2019", year:2019, km:null, price:57900, hand:1, trim_level:"Active", link:"https://www.yad2.co.il/item/es6dr4ax", notes:"סוחר: Car and go · מיקום לא אותר — לברר טלפונית"},
+    {title:"פיג'ו 3008 Premium אוט' בנזין 1.2 (130 כ\"ס) 2020", year:2020, km:null, price:57000, hand:2, trim_level:"Premium", location:"פתח תקווה (לוודא)", link:"https://www.yad2.co.il/item/jn318shp", notes:"סוחר: רביד רכבים — כנראה רביד מוטורס, בר כוכבא 48 פ\"ת · לוודא בשיחה"},
+    {title:"פיג'ו 3008 Premium אוט' בנזין 1.2 (130 כ\"ס) 2020", year:2020, km:null, price:58495, hand:2, trim_level:"Premium", location:"מרכז (לוודא סניף)", link:"https://www.yad2.co.il/item/e04x1fhq", notes:"סוחר: טרייד מוביל · ירד ב-5,500 ₪ · סניפים: גלילות/פ\"ת/ראשל\"צ/י-ם — לוודא איפה הרכב"},
+    {title:"פיג'ו 3008 Active Pack אוט' בנזין 1.2 (130 כ\"ס) 2021", year:2021, km:null, price:60495, hand:1, trim_level:"Active Pack", location:"מרכז (לוודא סניף)", link:"https://www.yad2.co.il/item/ukblotjw", notes:"סוחר: טרייד מוביל · ירד ב-3,500 ₪ · מעט מעל תקציב · סניפים: גלילות/פ\"ת/ראשל\"צ/י-ם"}
+  ]
+};
+/* ========================================================================== */
+
+const STORE_KEY = "car3008_v1";
+let state = { criteria: [], cars: [], deleted: [] };
+let editingId = null;
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+
+function toast(msg){ const t=$("toast"); t.textContent=msg; t.style.display="block"; setTimeout(()=>t.style.display="none",2200); }
+
+/* ---------- persistence: localStorage, with in-memory fallback ---------- */
+let memStore = null;
+function loadRaw(){ try{ return localStorage.getItem(STORE_KEY); }catch(e){ return memStore; } }
+function saveRaw(v){ try{ localStorage.setItem(STORE_KEY, v); $("saveDot").className=""; }catch(e){ memStore=v; $("saveDot").className="err"; } }
+function save(){ saveRaw(JSON.stringify(state)); }
+
+function mergeSeed(){
+  // criteria: add missing keys only (do not overwrite the user's tuning)
+  for(const sc of SEED.criteria){
+    if(!state.criteria.find(c=>c.key===sc.key)) state.criteria.push({...sc});
+  }
+  // cars: add by link/id if not present and not deleted before
+  for(const sc of SEED.cars){
+    const key = sc.link || sc.id;
+    const exists = state.cars.find(c => (c.link && c.link===sc.link) || c.id===sc.id);
+    const wasDeleted = state.deleted.includes(key);
+    if(!exists && !wasDeleted) state.cars.push({ id: sc.id||uid(), status:"active", created_at:new Date().toISOString(), ...sc });
+  }
+}
+
+function load(){
+  const raw = loadRaw();
+  if(raw){ try{ state = JSON.parse(raw); }catch(e){} }
+  state.criteria ||= []; state.cars ||= []; state.deleted ||= [];
+  state.settings ||= {};
+  state.settings.modelName ||= "פג'ו 3008";
+  state.settings.yad2Url ||= "";
+  mergeSeed(); save();
+}
+
+/* ---------- scoring ---------- */
+function critScore(car, c){
+  const v = car[c.key];
+  const label = c.label.replace(/ \(.*\)/,"");
+  if(c.crit_type === "bool"){
+    if(v === null || v === undefined) return {s:.5, txt:label+": לא ידוע", cls:"mid"};
+    return v ? {s:1, txt:label+" ✓", cls:"ok"} : {s:0, txt:"אין "+label, cls:"bad"};
+  }
+  if(v === null || v === undefined) return {s:.5, txt:label+": חסר", cls:"mid"};
+  const val = (c.key==="km"||c.key==="price") ? v/1000 : v;
+  const unit = c.key==="km" ? ' אלף ק"מ' : c.key==="price" ? " אלף ₪" : "";
+  if(c.crit_type === "max"){
+    const max = Number(c.max_value);
+    if(val <= max) return {s:1, txt:label+" ✓", cls:"ok"};
+    const over = (val-max)/max;
+    const s = Math.max(0, 1 - over/0.25);
+    return {s, txt:`${label}: חורג ב-${Math.round(val-max)}${unit}`, cls: s>0.5?"mid":"bad"};
+  }
+  if(c.crit_type === "range"){
+    const lo=Number(c.min_value), hi=Number(c.max_value);
+    if(val>=lo && val<=hi) return {s:1, txt:label+" ✓", cls:"ok"};
+    const dist = val<lo ? lo-val : val-hi;
+    const s = Math.max(0, 1 - dist*0.35);
+    return {s, txt:`${label}: ${v} (מחוץ לטווח)`, cls: s>0.5?"mid":"bad"};
+  }
+  return {s:.5, txt:label, cls:"mid"};
+}
+
+function scoreCar(car){
+  const act = state.criteria.filter(c=>c.enabled);
+  let wSum=0, sSum=0; const chips=[];
+  for(const c of act){
+    const r = critScore(car,c);
+    chips.push(r);
+    wSum += c.weight; sSum += r.s * c.weight;
+  }
+  return { score: wSum? Math.round(100*sSum/wSum) : 0, chips };
+}
+
+/* ---------- criteria UI ---------- */
+function renderCriteria(){
+  const el = $("critList"); el.innerHTML="";
+  for(const c of state.criteria){
+    const d=document.createElement("div");
+    d.className="crit"+(c.enabled?"":" off");
+    let inputs="";
+    if(c.crit_type==="range") inputs=`<input type="number" data-f="min_value" value="${c.min_value??""}"><span class="lbl">עד</span><input type="number" data-f="max_value" value="${c.max_value??""}">`;
+    else if(c.crit_type==="max") inputs=`<span class="lbl">עד</span><input type="number" data-f="max_value" value="${c.max_value??""}">`;
+    d.innerHTML=`
+      <div class="crit-head">
+        <label class="name">${c.label}</label>
+        <label class="switch"><input type="checkbox" data-f="enabled" ${c.enabled?"checked":""}><span class="slider"></span></label>
+      </div>
+      <div class="crit-body">
+        ${inputs}
+        <div class="wrow"><span class="lbl">משקל</span><input type="range" min="1" max="10" data-f="weight" value="${c.weight}"><span class="wval">${c.weight}</span></div>
+      </div>`;
+    d.querySelectorAll("[data-f]").forEach(inp=>{
+      inp.addEventListener("input", ()=>{ if(inp.dataset.f==="weight") inp.closest(".wrow").querySelector(".wval").textContent=inp.value; });
+      inp.addEventListener("change", ()=>{
+        const f=inp.dataset.f;
+        c[f] = inp.type==="checkbox" ? inp.checked : Number(inp.value);
+        save(); renderCriteria(); renderCars();
+      });
+    });
+    el.appendChild(d);
+  }
+}
+
+/* ---------- cars UI ---------- */
+function gaugeSVG(score){
+  const col = score>=75?"var(--ok)":score>=50?"var(--warn)":"var(--bad)";
+  const ang = -180 + 180*(score/100);
+  const r=36, cx=44, cy=44;
+  const arc=(a1,a2,color,w)=>{
+    const p=a=>[cx+r*Math.cos(a*Math.PI/180), cy+r*Math.sin(a*Math.PI/180)];
+    const [x1,y1]=p(a1),[x2,y2]=p(a2);
+    return `<path d="M ${x1} ${y1} A ${r} ${r} 0 0 1 ${x2} ${y2}" stroke="${color}" stroke-width="${w}" fill="none" stroke-linecap="round"/>`;
+  };
+  return `<svg width="88" height="54" viewBox="0 0 88 54">
+    ${arc(-180,0,"var(--line)",7)}
+    ${score>1?arc(-180,ang,col,7):""}
+    <line x1="${cx}" y1="${cy}" x2="${cx+28*Math.cos(ang*Math.PI/180)}" y2="${cy+28*Math.sin(ang*Math.PI/180)}" stroke="var(--accent)" stroke-width="2.5" stroke-linecap="round"/>
+    <circle cx="${cx}" cy="${cy}" r="3.5" fill="var(--accent)"/>
+  </svg>`;
+}
+
+function fmt(n){ return n==null?"—":Number(n).toLocaleString("he-IL"); }
+
+function renderCars(){
+  const el=$("carList"); el.innerHTML="";
+  const mode=$("filterSel").value;
+  let list = state.cars.filter(c => mode==="all" ? true : mode==="favorite" ? c.status==="favorite" : c.status!=="rejected");
+  const scored = list.map(c=>({c, ...scoreCar(c)}));
+  const s=$("sortSel").value;
+  scored.sort((a,b)=> s==="score"?b.score-a.score : s==="price"?(a.c.price??1e9)-(b.c.price??1e9) : s==="km"?(a.c.km??1e9)-(b.c.km??1e9) : s==="year"?(b.c.year??0)-(a.c.year??0) : new Date(b.c.created_at)-new Date(a.c.created_at));
+  $("countLbl").textContent = scored.length + " רכבים";
+  if(!scored.length){
+    el.innerHTML=`<div class="empty"><div class="disp">אין עדיין רכבים ברשימה</div>לחץ על "רענון מיד2" או הוסף ידנית עם +</div>`;
+    return;
+  }
+  for(const {c,score,chips} of scored){
+    const d=document.createElement("div");
+    d.className="car "+(c.status||"");
+    d.innerHTML=`
+      <div class="car-top">
+        <div class="gauge">${gaugeSVG(score)}<div class="score" style="color:${score>=75?"var(--ok)":score>=50?"var(--warn)":"var(--bad)"}">${score}</div><div class="glabel">התאמה</div></div>
+        <div class="car-info">
+          <h3>${c.title||"ללא כותרת"}</h3>
+          <div class="specs">
+            <span>שנתון <b>${c.year??"—"}</b></span>
+            <span>ק"מ <b>${fmt(c.km)}</b></span>
+            <span>מחיר <b>${fmt(c.price)} ₪</b></span>
+            <span>יד <b>${c.hand??"—"}</b></span>
+            ${c.trim_level?`<span>גימור <b>${c.trim_level}</b></span>`:""}
+            ${c.location?`<span>📍 <b>${c.location}</b></span>`:""}
+          </div>
+          <div class="chips">${chips.map(ch=>`<span class="chip ${ch.cls}">${ch.txt}</span>`).join("")}</div>
+        </div>
+      </div>
+      ${c.notes?`<div class="notes">${c.notes}</div>`:""}
+      <div class="car-actions">
+        ${c.link?`<button class="mini"><a href="${c.link}" target="_blank" rel="noopener">למודעה ↗</a></button>`:""}
+        <button class="mini ${c.status==="favorite"?"on-fav":""}" data-a="fav">★ מועדף</button>
+        <button class="mini" data-a="edit">עריכה</button>
+        <button class="mini ${c.status==="rejected"?"on-rej":""}" data-a="rej">${c.status==="rejected"?"שחזור":"פסילה"}</button>
+        <button class="mini" data-a="del">מחיקה</button>
+      </div>`;
+    d.querySelector('[data-a=fav]').onclick = ()=>{ c.status = c.status==="favorite"?"active":"favorite"; save(); renderCars(); };
+    d.querySelector('[data-a=rej]').onclick = ()=>{ c.status = c.status==="rejected"?"active":"rejected"; save(); renderCars(); };
+    d.querySelector('[data-a=edit]').onclick = ()=>openModal(c);
+    d.querySelector('[data-a=del]').onclick = ()=>{
+      if(confirm("למחוק את הרכב מהרשימה?")){
+        state.deleted.push(c.link || c.id);
+        state.cars = state.cars.filter(x=>x.id!==c.id);
+        save(); renderCars();
+      }
+    };
+    el.appendChild(d);
+  }
+}
+
+/* ---------- modal ---------- */
+function openModal(c){
+  editingId = c?c.id:null;
+  $("modalTitle").textContent = c?"עריכת רכב":"הוספת רכב";
+  $("f_title").value=c?.title||""; $("f_year").value=c?.year||""; $("f_km").value=c?.km||"";
+  $("f_price").value=c?.price||""; $("f_hand").value=c?.hand||"";
+  $("f_service").value=c?.service_history===true?"true":c?.service_history===false?"false":"";
+  $("f_trim").value=c?.trim_level||""; $("f_location").value=c?.location||"";
+  $("f_link").value=c?.link||""; $("f_notes").value=c?.notes||"";
+  $("modalBg").classList.add("open");
+}
+$("addBtn").onclick=()=>openModal(null);
+$("cancelBtn").onclick=()=>$("modalBg").classList.remove("open");
+$("modalBg").onclick=e=>{ if(e.target.id==="modalBg") $("modalBg").classList.remove("open"); };
+$("saveBtn").onclick=()=>{
+  const num=id=>{ const v=$(id).value.trim(); return v?Number(v):null; };
+  const data={
+    title:$("f_title").value.trim()||"ללא כותרת",
+    year:num("f_year"), km:num("f_km"), price:num("f_price"), hand:num("f_hand"),
+    service_history: $("f_service").value===""?null:$("f_service").value==="true",
+    trim_level:$("f_trim").value.trim()||null, location:$("f_location").value.trim()||null,
+    link:$("f_link").value.trim()||null, notes:$("f_notes").value.trim()||null
+  };
+  if(editingId){
+    const i=state.cars.findIndex(x=>x.id===editingId);
+    state.cars[i]={...state.cars[i], ...data};
+  }else{
+    state.cars.unshift({ id:uid(), status:"active", created_at:new Date().toISOString(), ...data });
+  }
+  save();
+  $("modalBg").classList.remove("open");
+  renderCars(); toast("נשמר ✓");
+};
+
+/* ---------- רענון מיד2 ---------- */
+const YAD2_DEFAULT_MODEL = "10661"; // פג'ו 3008
+
+function critByKey(key){ return state.criteria.find(c=>c.key===key); }
+
+function buildYad2Url(){
+  let base = "https://www.yad2.co.il/vehicles/cars";
+  let p = new URLSearchParams({ model: YAD2_DEFAULT_MODEL });
+  // אם הודבק קישור חיפוש מיד2 — הוא קובע את הדגם וכל סינון נוסף מהאתר
+  const custom = (state.settings.yad2Url||"").trim();
+  if(custom){
+    try{
+      const u = new URL(custom);
+      if(u.hostname.endsWith("yad2.co.il")){ base = u.origin + u.pathname; p = u.searchParams; }
+    }catch(e){}
+  }
+  // הקריטריונים מהפאנל תמיד גוברים על שנתון/מחיר/ק"מ/יד
+  const y=critByKey("year"), pr=critByKey("price"), km=critByKey("km"), h=critByKey("hand");
+  if(y?.enabled && y.min_value && y.max_value) p.set("year", `${y.min_value}-${y.max_value}`); else p.delete("year");
+  if(pr?.enabled && pr.max_value) p.set("price", `0-${pr.max_value*1000}`); else p.delete("price");
+  if(km?.enabled && km.max_value) p.set("km", `0-${km.max_value*1000}`); else p.delete("km");
+  if(h?.enabled && h.max_value) p.set("hand", `0-${h.max_value}`); else p.delete("hand");
+  return base + "?" + p.toString();
+}
+
+const PROXIES = [
+  u => "https://corsproxy.io/?url=" + encodeURIComponent(u),
+  u => "https://api.allorigins.win/raw?url=" + encodeURIComponent(u),
+  u => "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(u)
+];
+
+async function fetchYad2Html(url){
+  for(const wrap of PROXIES){
+    try{
+      const ctrl = new AbortController();
+      const t = setTimeout(()=>ctrl.abort(), 15000);
+      const res = await fetch(wrap(url), {signal: ctrl.signal});
+      clearTimeout(t);
+      if(!res.ok) continue;
+      const html = await res.text();
+      if(html.includes("__NEXT_DATA__")) return html;
+    }catch(e){}
+  }
+  return null;
+}
+
+function parseYad2(html){
+  const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/);
+  if(!m) return null;
+  let data; try{ data = JSON.parse(m[1]); }catch(e){ return null; }
+  const found = new Map();
+  let foundModelName = null;
+  const walk = o => {
+    if(!o || typeof o!=="object") return;
+    if(Array.isArray(o)){ o.forEach(walk); return; }
+    const token = typeof o.token==="string" && o.token.length>=6 ? o.token : null;
+    let price = o.price;
+    if(typeof price==="string") price = Number(price.replace(/[^\d]/g,"")) || null;
+    const year = o.vehicleDates?.yearOfProduction ?? (typeof o.year==="number"?o.year:null);
+    if(token && typeof price==="number" && price>5000 && year){
+      const parts = [o.manufacturer?.text, o.model?.text, o.subModel?.text].filter(Boolean).join(" ");
+      const title = o.metaData?.title || parts || "רכב";
+      if(!foundModelName && o.manufacturer?.text && o.model?.text) foundModelName = o.manufacturer.text + " " + o.model.text;
+      if(!foundModelName && title!=="רכב") foundModelName = title.split(" ").slice(0,2).join(" ");
+      let hand = null;
+      if(o.hand!=null) hand = typeof o.hand==="object" ? (o.hand.id ?? null) : (typeof o.hand==="number" ? o.hand : null);
+      let km = o.km ?? o.metaData?.km ?? o.mileage ?? null;
+      if(typeof km==="string") km = Number(km.replace(/[^\d]/g,"")) || null;
+      found.set(token, {
+        title: (title + " " + year).trim(),
+        year: Number(year)||null, km, price, hand,
+        location: o.address?.city?.text || o.city?.text || null,
+        link: "https://www.yad2.co.il/vehicles/item/" + token
+      });
+    }
+    Object.values(o).forEach(walk);
+  };
+  walk(data);
+  return {items: [...found.values()], modelName: foundModelName};
+}
+
+$("yad2Btn").onclick = async ()=>{
+  const url = buildYad2Url();
+  const btn = $("yad2Btn");
+  btn.disabled = true; btn.textContent = "טוען מיד2…";
+  const html = await fetchYad2Html(url);
+  const parsed = html ? parseYad2(html) : null;
+  const items = parsed ? parsed.items : [];
+  if(parsed && parsed.modelName && parsed.modelName !== state.settings.modelName){
+    state.settings.modelName = parsed.modelName; applySettings(); // הכותרת נבנית מהתוצאות
+  }
+  if(items.length){
+    let added=0, updated=0;
+    for(const it of items){
+      if(state.deleted.includes(it.link)) continue;
+      const ex = state.cars.find(c=>c.link===it.link);
+      if(ex){
+        if(it.price!=null) ex.price=it.price;
+        if(it.km!=null) ex.km=it.km;
+        if(it.hand!=null) ex.hand=it.hand;
+        updated++;
+      }else{
+        state.cars.unshift({ id:uid(), status:"active", created_at:new Date().toISOString(), service_history:null, trim_level:null, notes:null, ...it });
+        added++;
+      }
+    }
+    save(); renderCars();
+    toast(`יד2 ✓ נוספו ${added}, עודכנו ${updated}`);
+  }else{
+    toast("יד2 חסם גישה ישירה — פותח את החיפוש באתר");
+    window.open(url, "_blank");
+  }
+  btn.disabled=false; btn.textContent="⟳ רענון מיד2";
+};
+
+/* ---------- init ---------- */
+function applySettings(){
+  $("modelTitle").textContent = state.settings.modelName;
+  document.title = state.settings.modelName + " · מערך שיקולים";
+  $("s_url").value = state.settings.yad2Url;
+}
+$("s_url").onchange = ()=>{
+  const v = $("s_url").value.trim();
+  if(v && !v.includes("yad2.co.il")){ toast("זה לא נראה כמו קישור מיד2"); }
+  state.settings.yad2Url = v; save(); applySettings();
+};
+$("sortSel").onchange=renderCars;
+$("filterSel").onchange=renderCars;
+load();
+applySettings();
+renderCriteria();
+renderCars();
+</script>
+</body>
+</html>
