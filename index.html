@@ -104,6 +104,9 @@ select:focus,.btn:focus-visible{outline:none;border-color:var(--accent)}
 .mini.on-rej{color:var(--bad);border-color:rgba(240,128,128,.5);background:rgba(240,128,128,.08)}
 .mini a{color:inherit;text-decoration:none}
 .notes{margin-top:12px;color:var(--muted);font-size:.8rem;background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:12px;padding:10px 12px;white-space:pre-wrap;line-height:1.55}
+.yad2note{display:none;margin:-4px 0 16px;color:var(--text);font-size:.84rem;background:var(--accent-soft);border:1px solid rgba(233,184,114,.35);border-radius:12px;padding:10px 14px;line-height:1.6}
+.yad2note.show{display:block}
+.yad2note a{color:var(--accent);font-weight:700}
 .empty{text-align:center;color:var(--muted);padding:60px 20px;border:1px dashed var(--line);border-radius:var(--r);line-height:1.7}
 .empty .disp{font-size:1.15rem;color:var(--text);margin-bottom:6px}
 
@@ -162,6 +165,8 @@ select:focus,.btn:focus-visible{outline:none;border-color:var(--accent)}
     <button class="btn primary" id="yad2Btn">⟳ רענון מיד2</button>
     <span class="count" id="countLbl"></span>
   </div>
+
+  <div class="yad2note" id="yad2Note" role="status"></div>
 
   <div id="carList"></div>
 
@@ -235,6 +240,40 @@ function loadRaw(){ try{ return localStorage.getItem(STORE_KEY); }catch(e){ retu
 function saveRaw(v){ try{ localStorage.setItem(STORE_KEY, v); $("saveDot").className=""; }catch(e){ memStore=v; $("saveDot").className="err"; } }
 function save(){ saveRaw(JSON.stringify(state)); }
 
+/* זיהוי רכב לפי מספר המודעה ביד2 — אותה מודעה מופיעה גם בכתובת /item/ וגם ב-/vehicles/item/ */
+function adToken(link){
+  if(!link) return null;
+  const m = String(link).match(/yad2\.co\.il\/(?:vehicles\/)?item\/([A-Za-z0-9]+)/);
+  return m ? m[1] : null;
+}
+function carKey(link, id){ return adToken(link) || link || id; }
+function isDeleted(link, id){
+  const k = carKey(link, id);
+  return state.deleted.some(d => carKey(d, d) === k);
+}
+function findByLink(link){
+  const k = adToken(link);
+  if(k) return state.cars.find(c => adToken(c.link) === k);
+  return link ? state.cars.find(c => c.link === link) : undefined;
+}
+// מאחד כפילויות שכבר נשמרו (נוצרו ברענון קודם): שומר את הרכב עם ההערות/הסימון, ומשלים ממנו את השדות החסרים
+function dedupeCars(){
+  const byKey = new Map(), out = [];
+  const rank = c => (c.status && c.status!=="active" ? 2 : 0) + (c.notes ? 1 : 0);
+  for(const c of state.cars){
+    const k = adToken(c.link);
+    if(!k){ out.push(c); continue; }
+    const prev = byKey.get(k);
+    if(!prev){ byKey.set(k, c); out.push(c); continue; }
+    const [keep, drop] = rank(c) > rank(prev) ? [c, prev] : [prev, c];
+    for(const f of ["km","price","hand","year","location","trim_level","service_history","notes"]){
+      if((keep[f]===null || keep[f]===undefined) && drop[f]!=null) keep[f] = drop[f];
+    }
+    if(keep !== prev){ out[out.indexOf(prev)] = keep; byKey.set(k, keep); }
+  }
+  state.cars = out;
+}
+
 function mergeSeed(){
   // criteria: add missing keys only (do not overwrite the user's tuning)
   for(const sc of SEED.criteria){
@@ -242,9 +281,8 @@ function mergeSeed(){
   }
   // cars: add by link/id if not present and not deleted before
   for(const sc of SEED.cars){
-    const key = sc.link || sc.id;
-    const exists = state.cars.find(c => (c.link && c.link===sc.link) || c.id===sc.id);
-    const wasDeleted = state.deleted.includes(key);
+    const exists = findByLink(sc.link) || (sc.id && state.cars.find(c => c.id===sc.id));
+    const wasDeleted = isDeleted(sc.link, sc.id);
     if(!exists && !wasDeleted) state.cars.push({ id: sc.id||uid(), status:"active", created_at:new Date().toISOString(), ...sc });
   }
 }
@@ -256,10 +294,28 @@ function load(){
   state.settings ||= {};
   state.settings.modelName ||= "פג'ו 3008";
   state.settings.yad2Url ||= "";
-  mergeSeed(); save();
+  dedupeCars(); mergeSeed(); save();
 }
 
 /* ---------- scoring ---------- */
+// שדה סף ריק = אין הגבלה (null). רק מספר תקין נחשב כסף.
+const hasNum = x => x !== null && x !== undefined && x !== "" && Number.isFinite(Number(x));
+// בתוך הסף הציון מדורג: רכב שבדיוק על הסף מקבל 0.7, והרכב הטוב ברשימה מקבל 1.
+// רכב שחורג מהסף מתחיל מ-0.45 ויורד עד 0 (חריגה של 25%), כדי שתמיד ידורג מתחת לרכבים שבתוך הסף.
+const IN_FLOOR = 0.7, OVER_START = 0.45;
+const conv = (key, v) => (key==="km"||key==="price") ? v/1000 : v;
+// הערך הטוב ביותר ברשימה (הנמוך ביותר) בתוך הסף — נקודת הייחוס לציון מלא
+function bestUnder(key, max){
+  let best = Infinity;
+  for(const x of state.cars){
+    if(!hasNum(x[key])) continue;
+    const v = conv(key, Number(x[key]));
+    if(v <= max && v < best) best = v;
+  }
+  return best;
+}
+function fmtDiff(d){ return d < 1 ? d.toFixed(1) : String(Math.round(d)); }
+
 function critScore(car, c){
   const v = car[c.key];
   const label = c.label.replace(/ \(.*\)/,"");
@@ -267,22 +323,36 @@ function critScore(car, c){
     if(v === null || v === undefined) return {s:.5, txt:label+": לא ידוע", cls:"mid"};
     return v ? {s:1, txt:label+" ✓", cls:"ok"} : {s:0, txt:"אין "+label, cls:"bad"};
   }
-  if(v === null || v === undefined) return {s:.5, txt:label+": חסר", cls:"mid"};
-  const val = (c.key==="km"||c.key==="price") ? v/1000 : v;
+  const missing = v === null || v === undefined;
+  const val = missing ? null : conv(c.key, Number(v));
   const unit = c.key==="km" ? ' אלף ק"מ' : c.key==="price" ? " אלף ₪" : "";
   if(c.crit_type === "max"){
+    if(!hasNum(c.max_value)) return {skip:true};          // אין סף — הקריטריון לא נספר
+    if(missing) return {s:.5, txt:label+": חסר", cls:"mid"};
     const max = Number(c.max_value);
-    if(val <= max) return {s:1, txt:label+" ✓", cls:"ok"};
-    const over = (val-max)/max;
-    const s = Math.max(0, 1 - over/0.25);
-    return {s, txt:`${label}: חורג ב-${Math.round(val-max)}${unit}`, cls: s>0.5?"mid":"bad"};
+    if(val <= max){
+      // נמוך יותר (זול יותר / פחות ק"מ / יד נמוכה) = ציון גבוה יותר
+      const best = bestUnder(c.key, max);
+      const s = max > best ? IN_FLOOR + (1-IN_FLOOR) * (max - val)/(max - best) : 1;
+      return {s, txt:label+" ✓", cls:"ok"};
+    }
+    const over = max > 0 ? (val-max)/max : Infinity;
+    const s = Math.max(0, OVER_START * (1 - over/0.25));
+    return {s, txt:`${label}: חורג ב-${fmtDiff(val-max)}${unit}`, cls: s>0.3?"mid":"bad"};
   }
   if(c.crit_type === "range"){
-    const lo=Number(c.min_value), hi=Number(c.max_value);
-    if(val>=lo && val<=hi) return {s:1, txt:label+" ✓", cls:"ok"};
+    const hasLo = hasNum(c.min_value), hasHi = hasNum(c.max_value);
+    if(!hasLo && !hasHi) return {skip:true};
+    if(missing) return {s:.5, txt:label+": חסר", cls:"mid"};
+    const lo = hasLo ? Number(c.min_value) : -Infinity, hi = hasHi ? Number(c.max_value) : Infinity;
+    if(val>=lo && val<=hi){
+      // בתוך הטווח: גבוה יותר (למשל שנתון חדש יותר) = ציון גבוה יותר
+      const s = (hasLo && hasHi && hi>lo) ? IN_FLOOR + (1-IN_FLOOR) * (val-lo)/(hi-lo) : 1;
+      return {s, txt:label+" ✓", cls:"ok"};
+    }
     const dist = val<lo ? lo-val : val-hi;
-    const s = Math.max(0, 1 - dist*0.35);
-    return {s, txt:`${label}: ${v} (מחוץ לטווח)`, cls: s>0.5?"mid":"bad"};
+    const s = Math.max(0, OVER_START * (1 - dist*0.35));
+    return {s, txt:`${label}: ${v} (מחוץ לטווח)`, cls: s>0.3?"mid":"bad"};
   }
   return {s:.5, txt:label, cls:"mid"};
 }
@@ -292,6 +362,7 @@ function scoreCar(car){
   let wSum=0, sSum=0; const chips=[];
   for(const c of act){
     const r = critScore(car,c);
+    if(r.skip) continue;
     chips.push(r);
     wSum += c.weight; sSum += r.s * c.weight;
   }
@@ -305,8 +376,8 @@ function renderCriteria(){
     const d=document.createElement("div");
     d.className="crit"+(c.enabled?"":" off");
     let inputs="";
-    if(c.crit_type==="range") inputs=`<input type="number" data-f="min_value" value="${c.min_value??""}"><span class="lbl">עד</span><input type="number" data-f="max_value" value="${c.max_value??""}">`;
-    else if(c.crit_type==="max") inputs=`<span class="lbl">עד</span><input type="number" data-f="max_value" value="${c.max_value??""}">`;
+    if(c.crit_type==="range") inputs=`<input type="number" data-f="min_value" placeholder="ללא" value="${c.min_value??""}"><span class="lbl">עד</span><input type="number" data-f="max_value" placeholder="ללא" value="${c.max_value??""}">`;
+    else if(c.crit_type==="max") inputs=`<span class="lbl">עד</span><input type="number" data-f="max_value" placeholder="ללא" value="${c.max_value??""}">`;
     d.innerHTML=`
       <div class="crit-head">
         <label class="name">${c.label}</label>
@@ -320,7 +391,8 @@ function renderCriteria(){
       inp.addEventListener("input", ()=>{ if(inp.dataset.f==="weight") inp.closest(".wrow").querySelector(".wval").textContent=inp.value; });
       inp.addEventListener("change", ()=>{
         const f=inp.dataset.f;
-        c[f] = inp.type==="checkbox" ? inp.checked : Number(inp.value);
+        // שדה ריק = אין הגבלה (לא אפס)
+        c[f] = inp.type==="checkbox" ? inp.checked : (inp.value.trim()==="" ? null : Number(inp.value));
         save(); renderCriteria(); renderCars();
       });
     });
@@ -470,7 +542,7 @@ async function fetchYad2Html(url){
   for(const wrap of PROXIES){
     try{
       const ctrl = new AbortController();
-      const t = setTimeout(()=>ctrl.abort(), 15000);
+      const t = setTimeout(()=>ctrl.abort(), 10000);
       const res = await fetch(wrap(url), {signal: ctrl.signal});
       clearTimeout(t);
       if(!res.ok) continue;
@@ -516,9 +588,22 @@ function parseYad2(html){
   return {items: [...found.values()], modelName: foundModelName};
 }
 
+function showYad2Note(url){
+  const n = $("yad2Note");
+  n.innerHTML = "";
+  n.append("לא הצלחתי למשוך מודעות מיד2 אוטומטית. ");
+  const a = document.createElement("a");
+  a.href = url; a.target = "_blank"; a.rel = "noopener";
+  a.textContent = "לפתיחת החיפוש ביד2 ↗";
+  n.append(a);
+  n.append(" — ומשם אפשר להוסיף רכבים עם +.");
+  n.classList.add("show");
+}
+
 $("yad2Btn").onclick = async ()=>{
   const url = buildYad2Url();
   const btn = $("yad2Btn");
+  $("yad2Note").classList.remove("show");
   btn.disabled = true; btn.textContent = "טוען מיד2…";
   const html = await fetchYad2Html(url);
   const parsed = html ? parseYad2(html) : null;
@@ -529,8 +614,8 @@ $("yad2Btn").onclick = async ()=>{
   if(items.length){
     let added=0, updated=0;
     for(const it of items){
-      if(state.deleted.includes(it.link)) continue;
-      const ex = state.cars.find(c=>c.link===it.link);
+      if(isDeleted(it.link)) continue;
+      const ex = findByLink(it.link);
       if(ex){
         if(it.price!=null) ex.price=it.price;
         if(it.km!=null) ex.km=it.km;
@@ -544,8 +629,8 @@ $("yad2Btn").onclick = async ()=>{
     save(); renderCars();
     toast(`יד2 ✓ נוספו ${added}, עודכנו ${updated}`);
   }else{
-    toast("יד2 חסם גישה ישירה — פותח את החיפוש באתר");
-    window.open(url, "_blank");
+    // דפדפנים חוסמים לשונית שנפתחת אחרי המתנה, לכן מציגים קישור שנלחץ ישירות
+    showYad2Note(url);
   }
   btn.disabled=false; btn.textContent="⟳ רענון מיד2";
 };
