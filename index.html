@@ -64,6 +64,8 @@ input[type=range]{flex:1;accent-color:var(--accent);height:3px}
 .setrow label{display:block;color:var(--muted);font-size:.78rem;margin-bottom:5px}
 .setrow input{width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:10px;color:var(--text);padding:10px 12px;font-family:'Heebo';font-size:.88rem;transition:border-color .2s}
 .setrow input:focus{outline:none;border-color:var(--accent)}
+.setrow select.picksel{width:100%;border-radius:10px;padding:10px 12px;font-size:.88rem;background:var(--panel2);color:var(--text)}
+.setrow select.picksel option{background:#131C30;color:var(--text)}
 @media (max-width:560px){ .setrow{grid-template-columns:1fr} }
 
 /* toolbar */
@@ -143,10 +145,14 @@ select:focus,.btn:focus-visible{outline:none;border-color:var(--accent)}
     <h2>מה חשוב לך</h2>
     <div class="hint">כוונן ספים ומשקלים — הציונים והסינון מתעדכנים מיד ונשמרים במכשיר אוטומטית.</div>
     <div id="critList"></div>
-    <div class="setrow" style="grid-template-columns:1fr">
-      <div class="field"><label>קישור חיפוש מיד2 (להחלפת דגם)</label><input id="s_url" dir="ltr" placeholder="https://www.yad2.co.il/vehicles/cars?model=..."></div>
+    <div class="setrow" style="grid-template-columns:1fr 1fr">
+      <div class="field"><label>יצרן</label><select id="s_maker" class="picksel"></select></div>
+      <div class="field"><label>דגם</label><select id="s_model" class="picksel"></select></div>
     </div>
-    <div class="hint" style="margin:8px 0 0">רוצים דגם אחר? חפשו אותו ביד2, העתיקו את הכתובת מהדפדפן והדביקו כאן — הרענון והכותרת יתעדכנו לבד. ללא קישור: פג'ו 3008.</div>
+    <div class="setrow" style="grid-template-columns:1fr;border-top:none;padding-top:10px;margin-top:0">
+      <div class="field"><label>או קישור חיפוש מיד2 (ליצרן שלא ברשימה)</label><input id="s_url" dir="ltr" placeholder="https://www.yad2.co.il/vehicles/cars?model=..."></div>
+    </div>
+    <div class="hint" style="margin:8px 0 0">בחרו יצרן ודגם מהרשימה — הכותרת מתעדכנת מיד, והרענון מיד2 יחפש את הדגם הזה. יצרן שלא ברשימה? חפשו אותו ביד2, העתיקו את הכתובת מהדפדפן והדביקו בשדה הקישור.</div>
   </div>
 
   <div class="toolbar">
@@ -509,12 +515,16 @@ $("saveBtn").onclick=()=>{
 
 /* ---------- רענון מיד2 ---------- */
 const YAD2_DEFAULT_MODEL = "10661"; // פג'ו 3008
+const YAD2_DEFAULT_MAKER = "46";    // פיג'ו
+/* יצרנים ודגמים — המספרים כפי שיד2 משתמש בהם בכתובת החיפוש (manufacturer / model) */
+const YAD2_MAKERS = [{"id":46,"name":"פיג'ו","models":[[10652,"106"],[10653,"107"],[10654,"108"],[10655,"2008"],[10656,"205"],[10657,"206"],[10658,"207"],[10659,"208"],[10661,"3008"],[10662,"301"],[10663,"306"],[10664,"307"],[10665,"308"],[10666,"405"],[10667,"406"],[10668,"407"],[11710,"408"],[10669,"5008"],[10670,"508"],[10671,"605"],[10672,"607"],[10678,"RCZ"],[10676,"iOn"],[10675,"אקספרט"],[10674,"בוקסר"],[10673,"ביפר"],[11721,"טראוולר"],[10677,"פרטנר"],[11720,"ריפטר"]]},{"id":38,"name":"סיטרואן","models":[[10513,"ברלינגו"],[10514,"C1"],[10515,"C15"],[10516,"C2"],[10517,"C3"],[10518,"C4"],[10520,"C4 פיקאסו"],[10521,"C5"],[10522,"C6"],[10523,"C8"],[10524,"C קרוסר"],[10525,"C אליזה"],[10526,"C-זירו"],[10527,"DS3"],[10528,"DS4"],[10529,"DS5"],[10530,"ג'אמפי"],[10531,"סקסו"],[10533,"קסנטיה"],[10534,"XM"],[10535,"קסרה"],[10536,"ZX"],[11551,"C5 איירקרוס"],[13105,"e-C4"],[13106,"e-C4 X"],[13134,"C4x"],[13432,"C3 איירקרוס"],[13908,"ג׳אמפר"],[13981,"C4 ספייסטורר"],[13986,"C3 פיקאסו"]]},{"id":41,"name":"פולקסווגן","models":[[11578,"ID.3"],[11579,"ID.4"],[12928,"ID.5"],[11580,"ID.6"],[13261,"ID.7"],[11581,"ID.Buzz"],[10565,"LT"],[10566,"LT 35"],[10573,"T-קרוס"],[10577,"T-רוק"],[10555,"אטלס"],[10561,"איוס"],[10553,"אמארוק"],[10578,"אפ"],[10554,"ארטאון"],[10557,"בורה"],[10564,"ג'טה"],[10562,"גולף"],[10579,"ונטו"],[10556,"חיפושית"],[12973,"טאיגו"],[11599,"טארו"],[10575,"טוארג"],[10576,"טוראן"],[10574,"טיגואן"],[13689,"טיגואן אולספייס"],[11600,"טיירון"],[10567,"טרנספורטר"],[11589,"מולטיוואן"],[10568,"פאסאט"],[10569,"פאסאט CC"],[10571,"פולו"],[10570,"פייטון"],[10558,"קאדי"],[13218,"קליפורניה"],[13107,"קראוול"],[10560,"קראפטר"],[10572,"שירוקו"]]},{"id":48,"name":"קיה","models":[[13372,"EV3"],[11740,"EV6"],[13283,"EV9"],[10703,"K2500"],[11743,"K5"],[10704,"K9"],[13636,"PV5"],[10724,"XCeed"],[10710,"אופטימה"],[10709,"אופירוס"],[10702,"ג'ויס"],[10723,"טלורייד"],[10705,"מג'נטיס"],[10707,"מנטור/ספיה"],[10708,"נירו"],[13158,"נירו פלוס"],[10719,"סול"],[10718,"סורנטו"],[10722,"סטוניק"],[10721,"סטינגר"],[10698,"סיד"],[10715,"סלטוס"],[10720,"ספורטז'"],[10716,"ספיה"],[10699,"סראטו"],[10701,"פורטה"],[10711,"פיקנטו"],[10712,"פרג'יו"],[10713,"פרייד"],[10696,"קארנס"],[10695,"קדנזה"],[10700,"קלארוס"],[10697,"קרניבל"],[10714,"ריו"],[10717,"שומה"]]},{"id":21,"name":"יונדאי","models":[[10275,"אקסנט"],[10268,"H-1 / i800"],[10269,"H100"],[10271,"H350"],[13435,"I20 קרוס"],[13137,"I20N"],[13138,"I30N"],[13276,"I35"],[10272,"i10"],[10273,"i20"],[10276,"i30"],[10277,"i40"],[10280,"ix20"],[10281,"ix35"],[10282,"ix55"],[10260,"אטוס"],[10279,"איוניק"],[11239,"איוניק 5"],[13427,"איוניק 5 N"],[13099,"איוניק 6"],[13492,"איוניק 9"],[10263,"אלנטרה"],[13702,"אלנטרה N"],[10259,"אקסנט i25"],[11234,"באיון"],[10265,"ג'נסיס"],[10264,"גאלופר"],[10266,"גטס"],[10267,"גרנדיור"],[10292,"ולוסטר"],[10293,"וניו"],[10289,"טאראקן"],[10291,"טוסון"],[10290,"טרג'ט"],[10284,"לנטרה"],[10285,"מטריקס"],[10288,"סונטה"],[12925,"סטאריה"],[10287,"סנטה פה"],[10286,"פליסייד"],[10283,"קונה"],[10262,"קופה"]]}];
+
 
 function critByKey(key){ return state.criteria.find(c=>c.key===key); }
 
 function buildYad2Url(){
   let base = "https://www.yad2.co.il/vehicles/cars";
-  let p = new URLSearchParams({ model: YAD2_DEFAULT_MODEL });
+  let p = new URLSearchParams({ manufacturer: YAD2_DEFAULT_MAKER, model: YAD2_DEFAULT_MODEL });
   // אם הודבק קישור חיפוש מיד2 — הוא קובע את הדגם וכל סינון נוסף מהאתר
   const custom = (state.settings.yad2Url||"").trim();
   if(custom){
@@ -635,16 +645,78 @@ $("yad2Btn").onclick = async ()=>{
   btn.disabled=false; btn.textContent="⟳ רענון מיד2";
 };
 
+/* ---------- בחירת יצרן ודגם ---------- */
+// מה כתוב כרגע בקישור: יצרן ודגם (אם אין קישור — ברירת המחדל פג'ו 3008)
+function currentPick(){
+  const custom = (state.settings.yad2Url||"").trim();
+  if(!custom) return {maker: YAD2_DEFAULT_MAKER, model: YAD2_DEFAULT_MODEL};
+  try{
+    const u = new URL(custom);
+    let maker = u.searchParams.get("manufacturer") || "";
+    const model = u.searchParams.get("model") || "";
+    if(!maker && model){
+      const m = YAD2_MAKERS.find(mk => mk.models.some(([id]) => String(id) === model));
+      if(m) maker = String(m.id);
+    }
+    return {maker, model};
+  }catch(e){ return {maker:"", model:""}; }
+}
+function fillMakerSel(){
+  const sel = $("s_maker");
+  sel.innerHTML = `<option value="">— מקישור / אחר —</option>` +
+    [...YAD2_MAKERS].sort((a,b)=>a.name.localeCompare(b.name,"he"))
+      .map(m=>`<option value="${m.id}">${m.name}</option>`).join("");
+}
+function fillModelSel(makerId, modelId){
+  const sel = $("s_model");
+  const mk = YAD2_MAKERS.find(m => String(m.id) === String(makerId));
+  if(!mk){ sel.innerHTML = `<option value="">—</option>`; sel.disabled = true; return; }
+  sel.disabled = false;
+  const models = [...mk.models].sort((a,b)=>a[1].localeCompare(b[1],"he",{numeric:true}));
+  sel.innerHTML = `<option value="">כל הדגמים של ${mk.name}</option>` +
+    models.map(([id,name])=>`<option value="${id}">${name}</option>`).join("");
+  sel.value = models.some(([id]) => String(id) === String(modelId)) ? String(modelId) : "";
+}
+function syncPickers(){
+  const {maker, model} = currentPick();
+  const known = YAD2_MAKERS.some(m => String(m.id) === String(maker));
+  $("s_maker").value = known ? String(maker) : "";
+  fillModelSel(known ? maker : "", model);
+}
+function applyPick(){
+  const makerId = $("s_maker").value, modelId = $("s_model").value;
+  const mk = YAD2_MAKERS.find(m => String(m.id) === makerId);
+  if(!mk) return;
+  const md = mk.models.find(([id]) => String(id) === modelId);
+  const p = new URLSearchParams({manufacturer: mk.id});
+  if(md) p.set("model", md[0]);
+  state.settings.yad2Url = "https://www.yad2.co.il/vehicles/cars?" + p.toString();
+  state.settings.modelName = md ? `${mk.name} ${md[1]}` : mk.name;
+  save(); applySettings();
+  toast(`נבחר: ${state.settings.modelName} — לחצו "רענון מיד2" למודעות`);
+}
+$("s_maker").onchange = ()=>{ fillModelSel($("s_maker").value, ""); applyPick(); };
+$("s_model").onchange = applyPick;
+
 /* ---------- init ---------- */
 function applySettings(){
   $("modelTitle").textContent = state.settings.modelName;
   document.title = state.settings.modelName + " · מערך שיקולים";
   $("s_url").value = state.settings.yad2Url;
+  syncPickers();
 }
+fillMakerSel();
 $("s_url").onchange = ()=>{
   const v = $("s_url").value.trim();
   if(v && !v.includes("yad2.co.il")){ toast("זה לא נראה כמו קישור מיד2"); }
-  state.settings.yad2Url = v; save(); applySettings();
+  state.settings.yad2Url = v;
+  // אם הקישור הוא של יצרן/דגם מהרשימה — הכותרת מתעדכנת מיד; ללא קישור חוזרים לפג'ו 3008
+  const {maker, model} = currentPick();
+  const mk = YAD2_MAKERS.find(m => String(m.id) === String(maker));
+  const md = mk && mk.models.find(([id]) => String(id) === String(model));
+  if(!v) state.settings.modelName = "פג'ו 3008";
+  else if(mk) state.settings.modelName = md ? `${mk.name} ${md[1]}` : mk.name;
+  save(); applySettings();
 };
 $("sortSel").onchange=renderCars;
 $("filterSel").onchange=renderCars;
